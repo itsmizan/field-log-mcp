@@ -1,0 +1,33 @@
+{
+  "name": "field-log-mcp",
+  "version": "1.0.0",
+  "description": "stdio bridge for the Field Log remote MCP server",
+  "type": "commonjs",
+  "bin": {
+    "field-log-mcp": "bin/field-log-mcp.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node bin/field-log-mcp.js --check"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsmizan/field-log-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "field-log",
+    "stdio",
+    "bridge"
+  ]
+}
