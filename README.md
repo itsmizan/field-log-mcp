@@ -1,24 +1,26 @@
-# field-log-mcp
+# milog-mcp
 
-A zero-dependency stdio bridge for the [Field Log](https://proof-log.hamizan.my.id) remote MCP server.
+A zero-dependency stdio bridge for the [miLog](https://milog.hamizan.my.id) remote MCP server.
 
-Some MCP clients speak stdio only: Claude Desktop, Cursor, and other desktop apps. The Field Log server speaks Streamable HTTP. This package sits between them, forwarding each JSON-RPC line from stdin to the remote endpoint and writing the response to stdout.
+Some MCP clients speak stdio only: Claude Desktop, Cursor, and other desktop apps. The miLog server speaks Streamable HTTP. This package sits between them, forwarding each JSON-RPC line from stdin to the remote endpoint and writing the response to stdout.
+
+The old `field-log-mcp` package name and `FIELD_LOG_*` environment variables still work. The GitHub repository redirect keeps old install commands alive, but new configs should use `milog-mcp`.
 
 ## Quick start
 
 ```bash
-npx -y github:itsmizan/field-log-mcp --check
+npx -y github:itsmizan/milog-mcp --check
 ```
 
 Expected output:
 
 ```
-Field Log MCP: field-log 1.1.0
+miLog MCP: milog 1.2.0
 Protocol: 2025-06-18
-Endpoint: https://proof-log.hamizan.my.id/mcp
+Endpoint: https://milog.hamizan.my.id/mcp
 Auth: read-only
 Tools: 12
-Field Log: 0/40 complete, 0 machine-verified, 0 in progress.
+miLog: 0/40 complete, 0 machine-verified, 0 in progress.
 ```
 
 ## Use in a client
@@ -28,9 +30,9 @@ Claude Desktop, `claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
-    "field-log": {
+    "milog": {
       "command": "npx",
-      "args": ["-y", "github:itsmizan/field-log-mcp"]
+      "args": ["-y", "github:itsmizan/milog-mcp"]
     }
   }
 }
@@ -41,9 +43,9 @@ Cursor, `~/.cursor/mcp.json` or `.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "field-log": {
+    "milog": {
       "command": "npx",
-      "args": ["-y", "github:itsmizan/field-log-mcp"]
+      "args": ["-y", "github:itsmizan/milog-mcp"]
     }
   }
 }
@@ -54,11 +56,11 @@ Add writes by passing the owner token:
 ```json
 {
   "mcpServers": {
-    "field-log": {
+    "milog": {
       "command": "npx",
       "args": [
         "-y",
-        "github:itsmizan/field-log-mcp",
+        "github:itsmizan/milog-mcp",
         "--token",
         "<token>"
       ]
@@ -72,9 +74,9 @@ Restart the client after editing the config. Reads are public; the token only un
 ## CLI
 
 ```
-field-log-mcp [options]
+milog-mcp [options]
 
---url <url>       MCP endpoint. Default: https://proof-log.hamizan.my.id/mcp
+--url <url>       MCP endpoint. Default: https://milog.hamizan.my.id/mcp
 --token <token>   Owner token for writes.
 --check           Connect, list tools, print progress.
 --help, -h        Show help.
@@ -83,8 +85,9 @@ field-log-mcp [options]
 
 Environment variables:
 
-- `FIELD_LOG_URL`: same as `--url`.
-- `FIELD_LOG_TOKEN`: same as `--token`.
+- `MILOG_URL`: same as `--url`.
+- `MILOG_TOKEN`: same as `--token`.
+- `FIELD_LOG_URL`, `FIELD_LOG_TOKEN`: legacy aliases.
 
 ## What it does
 
@@ -97,20 +100,22 @@ Environment variables:
 
 It buffers requests in order and does not add logging to stdout, so it is safe inside a stdio MCP client.
 
-## Field Log
+## miLog
 
 The log tracks 40 trials in roadmap order. A trial is verified only when a public repository at `github.com/itsmizan/<repo>` passes the server check. Screenshots, OpenCode sessions, and public links are attested, not machine-verified.
 
-Tools: `field_log_progress`, `field_log_list_trials`, `field_log_get_trial`, `field_log_next_trial`, `field_log_start_trial`, `field_log_attach_proof`, `field_log_remove_proof`, `field_log_reset_trial`, `field_log_create_trial`, `field_log_reorder_trial`, `field_log_update_trial`, `field_log_delete_trial`.
+Tools: `milog_progress`, `milog_list_trials`, `milog_get_trial`, `milog_next_trial`, `milog_start_trial`, `milog_attach_proof`, `milog_remove_proof`, `milog_reset_trial`, `milog_create_trial`, `milog_reorder_trial`, `milog_update_trial`, `milog_delete_trial`.
 
-Agent skills for the same server: `npx skills add itsmizan/field-log-skills`.
+The server still accepts the old `field_log_*` names as aliases for older clients. They are not listed in `tools/list`.
+
+Agent skills for the same server: `npx skills add itsmizan/milog-skills`.
 
 ## Troubleshooting
 
 - **`--check` fails with HTTP 401**: the token is wrong or was rotated. Reveal the current token in the site's Connect sheet.
 - **Client shows no tools**: confirm the config path and restart the client. Run `--check` with the same arguments.
 - **`fetch failed`**: check the URL and network. The bridge uses Node's global `fetch`, so Node 20 or newer is required.
-- **Tool names are prefixed**: some clients prefix tools with the server name. Match on the `field_log_` suffix.
+- **Tool names are prefixed**: some clients prefix tools with the server name. Match on the `milog_` suffix.
 
 ## License
 

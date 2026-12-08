@@ -1,9 +1,10 @@
 {
-  "name": "field-log-mcp",
-  "version": "1.0.0",
-  "description": "stdio bridge for the Field Log remote MCP server",
+  "name": "milog-mcp",
+  "version": "1.2.0",
+  "description": "stdio bridge for the miLog remote MCP server",
   "type": "commonjs",
   "bin": {
+    "milog-mcp": "bin/milog-mcp.js",
     "field-log-mcp": "bin/field-log-mcp.js"
   },
   "files": [
@@ -16,16 +17,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node bin/field-log-mcp.js --check"
+    "check": "node bin/milog-mcp.js --check"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/itsmizan/field-log-mcp.git"
+    "url": "git+https://github.com/itsmizan/milog-mcp.git"
   },
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "milog",
     "field-log",
     "stdio",
     "bridge"
