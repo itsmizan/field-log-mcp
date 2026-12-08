@@ -13,12 +13,12 @@ npx -y github:itsmizan/field-log-mcp --check
 Expected output:
 
 ```
-Field Log MCP: field-log 1.0.0
+Field Log MCP: field-log 1.1.0
 Protocol: 2025-06-18
 Endpoint: https://proof-log.hamizan.my.id/mcp
 Auth: read-only
-Tools: 8
-Field Log: 0/39 complete, 0 machine-verified, 0 in progress.
+Tools: 12
+Field Log: 0/40 complete, 0 machine-verified, 0 in progress.
 ```
 
 ## Use in a client
@@ -99,9 +99,9 @@ It buffers requests in order and does not add logging to stdout, so it is safe i
 
 ## Field Log
 
-The log tracks 39 trials in roadmap order. A trial is verified only when a public repository at `github.com/itsmizan/<repo>` passes the server check. Screenshots, OpenCode sessions, and public links are attested, not machine-verified.
+The log tracks 40 trials in roadmap order. A trial is verified only when a public repository at `github.com/itsmizan/<repo>` passes the server check. Screenshots, OpenCode sessions, and public links are attested, not machine-verified.
 
-Tools: `field_log_progress`, `field_log_list_trials`, `field_log_get_trial`, `field_log_next_trial`, `field_log_start_trial`, `field_log_attach_proof`, `field_log_remove_proof`, `field_log_reset_trial`.
+Tools: `field_log_progress`, `field_log_list_trials`, `field_log_get_trial`, `field_log_next_trial`, `field_log_start_trial`, `field_log_attach_proof`, `field_log_remove_proof`, `field_log_reset_trial`, `field_log_create_trial`, `field_log_reorder_trial`, `field_log_update_trial`, `field_log_delete_trial`.
 
 Agent skills for the same server: `npx skills add itsmizan/field-log-skills`.
 
