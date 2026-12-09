@@ -25,7 +25,7 @@ Protocol: 2025-06-18
 Endpoint: https://milog.hamizan.my.id/mcp
 Auth: read-only
 Tools: 12
-miLog: 0/40 complete, 0 machine-verified, 0 in progress.
+miLog: 0/50 complete, 0 machine-verified, 0 in progress.
 ```
 
 ## Use in a client
@@ -107,7 +107,7 @@ It buffers requests in order and does not add logging to stdout, so it is safe i
 
 ## miLog
 
-The log tracks 40 trials in roadmap order. A trial is verified only when a public repository at `github.com/itsmizan/<repo>` passes the server check. Screenshots, OpenCode sessions, and public links are attested, not machine-verified.
+The log tracks 50 trials in roadmap order, ranked by score within each phase, plus a 16-item Skip bench (Phase ✕) of scored rejects that is excluded from progress and next-trial. A trial is verified only when a public repository at `github.com/itsmizan/<repo>` passes the server check. Screenshots, OpenCode sessions, and public links are attested, not machine-verified.
 
 Tools: `milog_progress`, `milog_list_trials`, `milog_get_trial`, `milog_next_trial`, `milog_start_trial`, `milog_attach_proof`, `milog_remove_proof`, `milog_reset_trial`, `milog_create_trial`, `milog_reorder_trial`, `milog_update_trial`, `milog_delete_trial`.
 

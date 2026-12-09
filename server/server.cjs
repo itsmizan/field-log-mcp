@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { PHASES, ITEMS, PROOF_TYPES } = require("./lib/roadmap");
+const { PHASES, ITEMS, PROOF_TYPES, SEED_ORDER_VERSION } = require("./lib/roadmap");
 const CRITERIA = require("./lib/criteria");
 const { createMcp } = require("./lib/mcp");
 
@@ -72,12 +72,21 @@ function isPlainObject(value) {
 
 function seedRoadmap() {
   return {
+    seedVersion: SEED_ORDER_VERSION,
     order: ITEMS.map((item) => item.id),
     custom: {},
     edits: {},
     deleted: [],
     audit: [],
   };
+}
+
+// Phase 8 "Skip": scored, deliberately not run. Excluded from the progress
+// counter, stats, and next-trial coaching; proof/start are refused.
+const SKIP_PHASE_ID = (PHASES.find((p) => p.name === "Skip") || {}).id ?? 8;
+const SKIP_PHASE = PHASES.find((p) => p.id === SKIP_PHASE_ID) || null;
+function isSkipped(item) {
+  return Boolean(item) && item.phase === SKIP_PHASE_ID;
 }
 
 function seedState() {
@@ -101,7 +110,16 @@ function normalizeRoadmap(stateObj) {
   if (!Array.isArray(roadmap.audit)) roadmap.audit = [];
 
   roadmap.deleted = [...new Set(roadmap.deleted.filter((id) => typeof id === "string"))];
-  const deleted = new Set(roadmap.deleted);
+  let deleted = new Set(roadmap.deleted);
+
+  // A ranked rebuild bumps SEED_ORDER_VERSION: adopt the seed order wholesale
+  // (status/proofs stay keyed by id) instead of inserting items one by one.
+  if (roadmap.seedVersion !== SEED_ORDER_VERSION) {
+    roadmap.order = ITEMS.map((item) => item.id);
+    roadmap.deleted = [];
+    deleted = new Set();
+    roadmap.seedVersion = SEED_ORDER_VERSION;
+  }
 
   for (const id of Object.keys(roadmap.custom)) {
     if (BASE_ITEMS.has(id) || deleted.has(id)) delete roadmap.custom[id];
@@ -149,8 +167,15 @@ function resolveProofTypes(item) {
 
 function computeItems(stateObj) {
   const deleted = new Set(stateObj.roadmap.deleted);
-  return stateObj.roadmap.order
-    .filter((id) => !deleted.has(id))
+  const order = stateObj.roadmap.order.filter((id) => !deleted.has(id));
+  // Global rank by score among main (non-Skip) trials; ties keep roadmap order.
+  const rankOf = new Map();
+  order
+    .map((id) => BASE_ITEMS.get(id))
+    .filter((item) => item && !isSkipped(item))
+    .sort((a, b) => b.score - a.score)
+    .forEach((item, i) => rankOf.set(item.id, i + 1));
+  return order
     .map((id, index) => {
       const base = BASE_ITEMS.get(id) || {};
       const edit = stateObj.roadmap.edits[id] || {};
@@ -169,6 +194,8 @@ function computeItems(stateObj) {
           merged.doneWhen ||
           CRITERIA[id] ||
           `Attach a ${merged.bestProof || "repo"} proof.`,
+        rank: rankOf.get(id) || null,
+        skipped: isSkipped(merged),
         proofTypes: resolveProofTypes(merged),
       };
     });
@@ -246,19 +273,23 @@ function publicState() {
     };
   });
 
-  const done = items.filter((i) => i.status === "verified" || i.status === "attested").length;
-  const verified = items.filter((i) => i.status === "verified").length;
-  const attested = items.filter((i) => i.status === "attested").length;
-  const active = items.filter((i) => i.status === "active").length;
+  const main = items.filter((i) => !i.skipped);
+  const skipped = items.length - main.length;
+  const done = main.filter((i) => i.status === "verified" || i.status === "attested").length;
+  const verified = main.filter((i) => i.status === "verified").length;
+  const attested = main.filter((i) => i.status === "attested").length;
+  const active = main.filter((i) => i.status === "active").length;
 
   return {
     meta: {
       owner: "itsmizan",
       repoRoot: "https://github.com/itsmizan",
-      total: items.length,
+      total: main.length,
+      skipped,
+      entries: items.length,
       updatedAt: state.updatedAt,
     },
-    stats: { done, verified, attested, active, queued: items.length - done - active },
+    stats: { done, verified, attested, active, queued: main.length - done - active },
     phases: PHASES,
     proofTypes: PROOF_TYPES,
     items,
@@ -474,6 +505,9 @@ function findItem(id) {
 function setStatus(id, status) {
   const item = findItem(id);
   if (!item) throw httpError(404, "Unknown item.");
+  if (isSkipped(item) && status === "active") {
+    throw httpError(400, "Skipped items are not run. This trial lives in the Skip bench.");
+  }
   const entry = state.items[item.id];
   if (!entry) throw httpError(404, "Unknown item.");
   if (status === "active") {
@@ -502,6 +536,9 @@ async function addProof(id, body) {
   if (!item) throw httpError(404, "Unknown item.");
   if (item.id === "mas" && body.type === "repo") {
     throw httpError(400, "MAS is a documented refusal: no repo proof.");
+  }
+  if (isSkipped(item)) {
+    throw httpError(400, "Skipped items do not take proof. This trial lives in the Skip bench.");
   }
   if (!item.proofTypes.some((type) => type.id === body.type)) {
     throw httpError(400, `Proof type ${body.type} is not allowed for this trial.`);
@@ -612,7 +649,7 @@ function normalizeTrialFields(input, { requireAll = false } = {}) {
   if (has("phase")) {
     const phase = Number(input.phase);
     if (!Number.isInteger(phase) || !PHASES.some((p) => p.id === phase)) {
-      throw httpError(400, "phase must be 1 to 7.");
+      throw httpError(400, `phase must be 1 to ${PHASES.length}.`);
     }
     out.phase = phase;
   } else if (requireAll) {
@@ -770,7 +807,7 @@ function reorderTrial(id, stepInput, phaseInput) {
   }
   const phase = phaseInput == null ? item.phase : Number(phaseInput);
   if (!Number.isInteger(phase) || !PHASES.some((p) => p.id === phase)) {
-    throw httpError(400, "phase must be 1 to 7.");
+    throw httpError(400, `phase must be 1 to ${PHASES.length}.`);
   }
 
   const current = order.indexOf(id);

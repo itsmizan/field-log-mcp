@@ -119,7 +119,7 @@ const TOOL_DEFS = [
     inputSchema: {
       type: "object",
       properties: {
-        phase: { type: "integer", minimum: 1, maximum: 7, description: "Phase number, 1 to 7." },
+        phase: { type: "integer", minimum: 1, maximum: 8, description: "Phase number, 1 to 8. Phase 8 is the Skip bench." },
         status: {
           type: "string",
           enum: ["queued", "active", "attested", "verified"],
@@ -250,7 +250,7 @@ const TOOL_DEFS = [
           pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
           description: "Stable lowercase slug.",
         },
-        phase: { type: "integer", minimum: 1, maximum: 7, description: "Phase number, 1 to 7." },
+        phase: { type: "integer", minimum: 1, maximum: 8, description: "Phase number, 1 to 8. Phase 8 is the Skip bench." },
         step: {
           type: "integer",
           minimum: 1,
@@ -289,8 +289,8 @@ const TOOL_DEFS = [
         phase: {
           type: "integer",
           minimum: 1,
-          maximum: 7,
-          description: "Optional destination phase when crossing a boundary.",
+          maximum: 8,
+          description: "Optional destination phase when crossing a boundary. Phase 8 is the Skip bench.",
         },
       },
       required: ["id", "step"],
@@ -439,6 +439,8 @@ function createMcp(ctx) {
       status: item.status,
       score: item.score,
       tier: item.tier,
+      rank: item.rank ?? null,
+      skipped: item.phase === SKIP_PHASE_ID,
       time: item.time,
       proofCount: item.proofs.length,
     };
@@ -458,6 +460,8 @@ function createMcp(ctx) {
       time: item.time,
       score: item.score,
       tier: item.tier,
+      rank: item.rank ?? null,
+      skipped: item.phase === SKIP_PHASE_ID,
       bestProof: item.bestProof,
       doneWhen: item.doneWhen,
       what: item.what,
@@ -471,8 +475,11 @@ function createMcp(ctx) {
     };
   }
 
+  const SKIP_PHASE_ID = (ctx.phases.find((p) => p.name === "Skip") || {}).id ?? 8;
+
   function nextOf(items) {
-    return items.find((item) => item.status === "active") || items.find((item) => item.status === "queued") || null;
+    const runnable = items.filter((item) => item.phase !== SKIP_PHASE_ID);
+    return runnable.find((item) => item.status === "active") || runnable.find((item) => item.status === "queued") || null;
   }
 
   function progressPayload() {
@@ -508,6 +515,9 @@ function createMcp(ctx) {
     ];
     for (const phase of payload.phases) {
       lines.push(`${phase.code} ${phase.name}: ${phase.done}/${phase.total} complete, ${phase.verified} verified.`);
+    }
+    if (payload.meta.skipped) {
+      lines.push(`${payload.meta.skipped} items sit in the Skip bench (Phase ✕) — scored and deliberately not run; excluded from progress and next-trial.`);
     }
     if (payload.active.length) {
       lines.push(`Active: ${payload.active.map((item) => `${item.step} ${item.name} [${item.id}]`).join(", ")}.`);
@@ -551,9 +561,25 @@ function createMcp(ctx) {
           .map((proof) => `- ${proof.type}${proof.verified ? " (verified)" : ""}: ${proof.url || proof.note || proof.id}`)
           .join("\n")
       : "- None yet.";
+    if (item.phase === SKIP_PHASE_ID) {
+      return [
+        `Skip bench: ${item.name} [${item.id}]`,
+        `Phase ✕ (Skip), score ${item.score} (${item.tier}). Scored and deliberately not run — excluded from progress and next-trial.`,
+        `Status: skipped. No proof required; do not start this trial.`,
+        "",
+        `What it is: ${item.what}`,
+        `Why it is skipped: ${item.why}`,
+        item.warning ? `Careful: ${item.warning}` : "",
+        "",
+        "Links:",
+        links,
+      ]
+        .filter((line) => line !== "")
+        .join("\n");
+    }
     return [
       `Trial ${String(item.step).padStart(2, "0")}/${total}: ${item.name} [${item.id}]`,
-      `Phase ${phase ? phase.code : "?"} (${phase ? phase.name : "unknown"}), time box ${item.time}, score ${item.score} (${item.tier}).`,
+      `Phase ${phase ? phase.code : "?"} (${phase ? phase.name : "unknown"}), time box ${item.time}, score ${item.score} (${item.tier}${item.rank ? `, rank ${item.rank} of ${total} by score` : ""}).`,
       `Status: ${item.status}. Best proof: ${item.bestProof}.`,
       "",
       `What it is: ${item.what}`,
@@ -572,6 +598,9 @@ function createMcp(ctx) {
   }
 
   function coachPrompt(item) {
+    if (item.phase === SKIP_PHASE_ID) {
+      return `Skip bench item — do not coach this as a trial.\n\n${trialText(item)}\n\nExplain the skip reason in one or two sentences and suggest the nearest main trial instead.`;
+    }
     const phase = phaseById.get(item.phase);
     const total = ctx.publicState().meta.total;
     const types = (item.proofTypes || ctx.proofTypes)

@@ -124,14 +124,18 @@ test("progress reads without a token", async () => {
       params: { name: "milog_progress", arguments: {} },
     })
   ).json();
-  assert.match(body.result.content[0].text, /0\/40 complete/);
-  assert.equal(body.result.structuredContent.stats.queued, 40);
+  assert.match(body.result.content[0].text, /0\/50 complete/);
+  assert.equal(body.result.structuredContent.stats.queued, 50);
+  assert.equal(body.result.structuredContent.meta.skipped, 16);
+  assert.equal(body.result.structuredContent.meta.entries, 66);
+  assert.equal(body.result.structuredContent.phases.length, 8);
+  assert.equal(body.result.structuredContent.phases[7].name, "Skip");
 });
 
 test("legacy field_log names still work", async () => {
   const tool = await callTool("field_log_progress", {});
   assert.equal(tool.result.isError, false);
-  assert.match(tool.result.content[0].text, /0\/40 complete/);
+  assert.match(tool.result.content[0].text, /0\/50 complete/);
 
   const resource = await (
     await rpc({
@@ -142,7 +146,7 @@ test("legacy field_log names still work", async () => {
     })
   ).json();
   assert.equal(resource.result.contents[0].uri, "field-log://progress");
-  assert.match(resource.result.contents[0].text, /"total": 40/);
+  assert.match(resource.result.contents[0].text, /"total": 50/);
 });
 
 test("a resource returns one trial", async () => {
@@ -268,14 +272,34 @@ test("mas rejects repository proof", async () => {
   assert.match(body.result.content[0].text, /documented refusal/);
 });
 
+test("skip bench items are flagged, refuse to start, and are never next", async () => {
+  const got = await callTool("milog_get_trial", { id: "uizze" });
+  assert.equal(got.result.isError, false);
+  assert.equal(got.result.structuredContent.trial.skipped, true);
+  assert.equal(got.result.structuredContent.trial.rank, null);
+  assert.match(got.result.content[0].text, /Skip bench/);
+
+  const started = await callTool("milog_start_trial", { id: "uizze" }, adminToken);
+  assert.equal(started.result.isError, true);
+  assert.match(started.result.content[0].text, /Skipped items are not run/);
+
+  const next = await callTool("milog_next_trial", {});
+  assert.equal(next.result.isError, false);
+  assert.equal(next.result.structuredContent.trial.skipped, false);
+  assert.notEqual(next.result.structuredContent.trial.id, "uizze");
+
+  const ranked = await callTool("milog_get_trial", { id: "impeccable" });
+  assert.equal(ranked.result.structuredContent.trial.rank, 4);
+});
+
 test("owner can create, reorder, update and delete a trial", async () => {
   const created = await callTool("milog_create_trial", PROBE, mcpToken);
   assert.equal(created.result.isError, false);
   assert.equal(created.result.structuredContent.trial.step, 3);
-  assert.equal(created.result.structuredContent.total, 41);
+  assert.equal(created.result.structuredContent.total, 51);
   assert.equal(
     created.result.structuredContent.stats.queued + created.result.structuredContent.stats.active,
-    41
+    51
   );
 
   const shifted = await callTool("milog_get_trial", { id: "semgrep" });
@@ -320,7 +344,7 @@ test("owner can create, reorder, update and delete a trial", async () => {
     mcpToken
   );
   assert.equal(removed.result.isError, false);
-  assert.equal(removed.result.structuredContent.total, 40);
+  assert.equal(removed.result.structuredContent.total, 50);
 
   const restored = await callTool("milog_get_trial", { id: "semgrep" });
   assert.equal(restored.result.structuredContent.trial.step, 3);
@@ -336,7 +360,7 @@ test("roadmap writes validate ids, phases, steps, links and proof types", async 
 
   const badStep = await callTool(
     "milog_create_trial",
-    { ...PROBE, id: "probe-2", step: 60 },
+    { ...PROBE, id: "probe-2", step: 80 },
     mcpToken
   );
   assert.equal(badStep.result.isError, true);

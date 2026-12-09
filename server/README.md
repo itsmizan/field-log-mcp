@@ -1,6 +1,4 @@
-# miLog server and site
-
-This directory is the server and static site half of [`itsmizan/milog-mcp`](https://github.com/itsmizan/milog-mcp). The stdio bridge lives at the repository root.
+# miLog
 
 A public ledger of 40 tools and ideas I set out to try, with the order I'm trying them in and the proof that each one happened.
 
@@ -15,10 +13,16 @@ The old host, `proof-log.hamizan.my.id`, redirects here. The server still answer
 Zero runtime dependencies. Node's built-in `http`, `fs` and `crypto` only.
 
 - `server.cjs`: HTTP server, JSON API, MCP endpoint, token auth, proof storage, GitHub repo check
-- `lib/roadmap.js`: the 7 phases and 40 trials, in order
+- `lib/roadmap.js`: 8 phases — 50 ranked trials in order, plus the Phase ✕ Skip bench (16 scored rejects)
 - `lib/mcp.js`: MCP protocol, tools, resources, prompts
 - `lib/criteria.js`: acceptance criteria mirrored from the roadmap
 - `public/`: the static site (editorial paper-and-ink design, no framework)
+
+## Roadmap and the Skip bench
+
+The 2026-12-10 rebuild merged two research sets — the original `_tryPlan` list (plus T3 Code, Semgrep replacing SonarQube) and the anti-slop/UI-screenshot findings — de-duplicated them, and scored every item on the same rubric (Impact = 0.35·Solo + 0.40·Business + 0.25·Community; Score = 100 × (0.55·Impact/5 + 0.25·(6−E)/5 + 0.20·(6−R)/5)). The two container trials ("Machina thread", "15 skills thread") were dissolved into their constituents.
+
+Phases I–VII stay thematic and contiguous; within each phase, items are ordered by score descending. Each main trial also carries a global `rank` by score. Phase ✕ **Skip** holds the rejects: previous Tier C items (Explee, REA, Rune, BLA, MAS) and new verdict-skips (wrong bucket, duplicates, paid MCPs). Skip items are excluded from the progress counter (`meta.total` counts main trials only; `meta.skipped` counts the bench), from `milog_next_trial`, and refuse start/proof writes. Bumping `SEED_ORDER_VERSION` in `lib/roadmap.js` makes `normalizeRoadmap` adopt a rebuilt seed order on boot; status and proofs are keyed by trial id and survive.
 
 ## Data
 

@@ -64,7 +64,10 @@ test("a version 1 state file migrates without losing proof", async () => {
 
   try {
     await withServer(data, async (state) => {
-      assert.equal(state.meta.total, 40);
+      assert.equal(state.meta.total, 50);
+      assert.equal(state.meta.skipped, 16);
+      assert.equal(state.meta.entries, 66);
+      assert.equal(state.phases.length, 8);
       const semgrep = state.items.find((item) => item.id === "semgrep");
       assert.equal(semgrep.step, 3);
       assert.equal(semgrep.status, "attested");
@@ -73,16 +76,19 @@ test("a version 1 state file migrates without losing proof", async () => {
 
       const saved = JSON.parse(fs.readFileSync(path.join(data, "state.json"), "utf8"));
       assert.equal(saved.version, 2);
-      assert.equal(saved.roadmap.order.length, 40);
+      assert.equal(saved.roadmap.order.length, 66);
       assert.equal(saved.roadmap.order[2], "semgrep");
       assert.equal(saved.items.semgrep.proofs.length, 1);
     });
 
     await withServer(data, async (state) => {
-      assert.equal(state.meta.total, 40);
+      assert.equal(state.meta.total, 50);
+      assert.equal(state.meta.skipped, 16);
+      assert.equal(state.meta.entries, 66);
+      assert.equal(state.phases.length, 8);
       const saved = JSON.parse(fs.readFileSync(path.join(data, "state.json"), "utf8"));
-      assert.equal(saved.roadmap.order.length, 40);
-      assert.equal(new Set(saved.roadmap.order).size, 40);
+      assert.equal(saved.roadmap.order.length, 66);
+      assert.equal(new Set(saved.roadmap.order).size, 66);
     });
   } finally {
     fs.rmSync(data, { recursive: true, force: true });

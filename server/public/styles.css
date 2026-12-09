@@ -322,6 +322,9 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
 .stamp.active { color: var(--accent); }
 .stamp.queued { color: var(--ink-faint); }
 .stamp.lab { color: var(--accent); }
+.stamp.skip { color: var(--ink-faint); border-style: dashed; }
+.row.is-skipped { opacity: 0.72; }
+.tick.skipped { opacity: 0.3; }
 
 .row .stamp { justify-self: end; }
 

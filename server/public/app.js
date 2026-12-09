@@ -92,6 +92,7 @@ function syncUrl() {
 
 function matches(item) {
   if (filters.phase !== "all" && String(item.phase) !== filters.phase) return false;
+  if (item.skipped && filters.status !== "all") return false;
   if (filters.status !== "all" && item.status !== filters.status) return false;
   if (!filters.q) return true;
   const haystack = `${item.name} ${item.tagline} ${item.what} ${item.why} ${item.time}`.toLowerCase();
@@ -182,9 +183,9 @@ function renderSpine() {
   spine.innerHTML = data.items
     .map((item) => {
       const h = heights[(item.step * 7) % heights.length];
-      return `<span class="tick ${esc(item.status)} ${h}" title="${esc(
+      return `<span class="tick ${item.skipped ? "skipped" : esc(item.status)} ${h}" title="${esc(
         String(item.step).padStart(2, "0")
-      )} ${esc(item.name)} · ${esc(STATUS_LABEL[item.status])}"></span>`;
+      )} ${esc(item.name)} · ${item.skipped ? "skip" : esc(STATUS_LABEL[item.status])}"></span>`;
     })
     .join("");
 }
@@ -193,7 +194,11 @@ function renderLedger() {
   const visible = data.items.filter(matches);
   const ledger = $("#ledger");
 
-  $("#resultCount").textContent = `${visible.length} ${visible.length === 1 ? "trial" : "trials"}`;
+  const visibleMain = visible.filter((i) => !i.skipped).length;
+  const visibleSkip = visible.length - visibleMain;
+  $("#resultCount").textContent = `${visibleMain} ${visibleMain === 1 ? "trial" : "trials"}${
+    visibleSkip ? ` · ${visibleSkip} skipped` : ""
+  }`;
   const phase = data.phases.find((p) => String(p.id) === filters.phase);
   $("#filterNote").textContent = phase ? `phase ${phase.code} · ${phase.name}` : "all phases";
 
@@ -212,7 +217,7 @@ function renderLedger() {
       <div class="phase">
         <span class="phase-code">${esc(phase.code)}</span>
         <span class="phase-name">${esc(phase.name)}</span>
-        <span class="phase-progress">${done}/${all.length} · ${esc(phase.weeks)}</span>
+        <span class="phase-progress">${phase.name === "Skip" ? `${all.length} skipped · excluded` : `${done}/${all.length} · ${esc(phase.weeks)}`}</span>
         <span class="phase-thesis">${esc(phase.thesis)}</span>
       </div>`;
     html += items.map(rowHtml).join("");
@@ -228,16 +233,27 @@ function renderLedger() {
 
 function rowHtml(item) {
   const proofCount = item.proofs.length;
-  const proofLabel = proofCount ? `${proofCount} proof${proofCount > 1 ? "s" : ""}` : "no proof";
+  const proofLabel = item.skipped
+    ? "no proof needed"
+    : proofCount
+      ? `${proofCount} proof${proofCount > 1 ? "s" : ""}`
+      : "no proof";
+  const stepLabel = item.skipped
+    ? `✕${String(data.items.filter((i) => i.phase === item.phase).indexOf(item) + 1).padStart(2, "0")}`
+    : String(item.step).padStart(2, "0");
   return `
-    <button class="row" type="button" data-id="${esc(item.id)}">
-      <span class="step">${String(item.step).padStart(2, "0")}</span>
+    <button class="row${item.skipped ? " is-skipped" : ""}" type="button" data-id="${esc(item.id)}">
+      <span class="step">${stepLabel}</span>
       <span class="row-main">
         <span class="row-name">${esc(item.name)}</span>
         <span class="row-tag">${esc(item.tagline)}</span>
       </span>
       <span class="row-proofs">${esc(proofLabel)}</span>
-      <span class="stamp ${esc(item.status)}">${esc(STATUS_LABEL[item.status])}</span>
+      ${
+        item.skipped
+          ? `<span class="stamp skip">skip</span>`
+          : `<span class="stamp ${esc(item.status)}">${esc(STATUS_LABEL[item.status])}</span>`
+      }
     </button>`;
 }
 
@@ -255,23 +271,30 @@ function openDrawer(item) {
     })
     .join("");
 
-  const proofs = item.proofs.length
-    ? item.proofs.map(proofHtml).join("")
-    : `<p class="proof-empty">No proof yet. This trial does not count until one is attached.</p>`;
+  const proofs = item.skipped
+    ? `<p class="proof-empty">Skipped — no proof required, and this item is not queued.</p>`
+    : item.proofs.length
+      ? item.proofs.map(proofHtml).join("")
+      : `<p class="proof-empty">No proof yet. This trial does not count until one is attached.</p>`;
 
   body.innerHTML = `
     <header class="drawer-head">
-      <p class="kicker">Trial ${String(item.step).padStart(2, "0")} · Phase ${esc(
+      <p class="kicker">${item.skipped ? "Skip bench" : `Trial ${String(item.step).padStart(2, "0")}`} · Phase ${esc(
         phase ? phase.code : "?"
       )} · ${esc(phase ? phase.name : "")}</p>
       <h2 id="drawerTitle">${esc(item.name)}</h2>
       <p class="drawer-tag">${esc(item.tagline)}</p>
       <div class="drawer-meta">
-        <span class="stamp ${esc(item.status)}">${esc(STATUS_LABEL[item.status])}</span>
+        ${
+          item.skipped
+            ? `<span class="stamp skip">skip</span>`
+            : `<span class="stamp ${esc(item.status)}">${esc(STATUS_LABEL[item.status])}</span>`
+        }
         <span>${esc(item.time)}</span>
         <span>score ${esc(item.score)}</span>
         <span>tier ${esc(item.tier)}</span>
-        <span>best: ${esc(item.bestProof)}</span>
+        ${item.rank ? `<span>rank ${esc(item.rank)} by score</span>` : ""}
+        ${item.skipped ? "" : `<span>best: ${esc(item.bestProof)}</span>`}
       </div>
     </header>
     <div class="drawer-body">
@@ -280,7 +303,7 @@ function openDrawer(item) {
         <p>${esc(item.what)}</p>
       </section>
       <section>
-        <h3>Why here</h3>
+        <h3>${item.skipped ? "Why it is skipped" : "Why here"}</h3>
         <p>${esc(item.why)}</p>
       </section>
       ${item.warning ? `<section><p class="warn"><strong>Careful.</strong> ${esc(item.warning)}</p></section>` : ""}
@@ -291,7 +314,13 @@ function openDrawer(item) {
       <section>
         <h3>Proof · ${item.proofs.length}</h3>
         <div class="proof-list">${proofs}</div>
-        ${token ? ownerFormHtml(item) : `<p class="fine spaced">Unlock owner mode to attach proof.</p>`}
+        ${
+          item.skipped
+            ? `<p class="fine spaced">Skipped items do not take proof.</p>`
+            : token
+              ? ownerFormHtml(item)
+              : `<p class="fine spaced">Unlock owner mode to attach proof.</p>`
+        }
       </section>
     </div>`;
 
@@ -302,7 +331,7 @@ function openDrawer(item) {
   const closeBtn = $(".drawer-close");
   if (closeBtn) closeBtn.focus();
 
-  if (token) wireOwnerForm(item);
+  if (token && !item.skipped) wireOwnerForm(item);
   $$(".proof-del", body).forEach((btn) =>
     btn.addEventListener("click", () => deleteProof(item, btn.dataset.proof))
   );
