@@ -1,0 +1,14 @@
+{
+  "name": "milog",
+  "version": "1.2.0",
+  "private": true,
+  "description": "A public log of 40 trials, with proof attached.",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test test/*.test.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

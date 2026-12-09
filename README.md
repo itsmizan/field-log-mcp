@@ -4,6 +4,11 @@ A zero-dependency stdio bridge for the [miLog](https://milog.hamizan.my.id) remo
 
 Some MCP clients speak stdio only: Claude Desktop, Cursor, and other desktop apps. The miLog server speaks Streamable HTTP. This package sits between them, forwarding each JSON-RPC line from stdin to the remote endpoint and writing the response to stdout.
 
+This repository holds both sides of miLog:
+
+- the stdio bridge at the repository root (`bin/`, `lib/`)
+- the HTTP server and static site under [`server/`](server/)
+
 The old `field-log-mcp` package name and `FIELD_LOG_*` environment variables still work. The GitHub repository redirect keeps old install commands alive, but new configs should use `milog-mcp`.
 
 ## Quick start
@@ -109,6 +114,22 @@ Tools: `milog_progress`, `milog_list_trials`, `milog_get_trial`, `milog_next_tri
 The server still accepts the old `field_log_*` names as aliases for older clients. They are not listed in `tools/list`.
 
 Agent skills for the same server: `npx skills add itsmizan/milog-skills`.
+
+## Server and site
+
+The server that answers at `https://milog.hamizan.my.id/mcp` lives in [`server/`](server/): the HTTP API, MCP endpoint, token auth, proof storage, GitHub repo check, and the static site. It has no runtime dependencies — only Node's built-in `http`, `fs` and `crypto`.
+
+```bash
+cd server
+MILOG_DATA=/tmp/milog-data PORT=8787 npm start
+```
+
+```bash
+cd server
+npm test
+```
+
+The deployment layout, cPanel/Passenger configuration, and design notes are in [`server/README.md`](server/README.md).
 
 ## Troubleshooting
 

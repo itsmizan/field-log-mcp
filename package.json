@@ -17,7 +17,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node bin/milog-mcp.js --check"
+    "check": "node bin/milog-mcp.js --check",
+    "test": "npm --prefix server test"
   },
   "license": "MIT",
   "repository": {
